@@ -1,0 +1,5 @@
+name: KajiuliBot
+version: '${version}'
+main: agent.bungee.HuHoBotBungee
+author: HuoHuas001
+description: KajiuliBot

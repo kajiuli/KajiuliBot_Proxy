@@ -1,0 +1,8 @@
+{
+  "id": "kajiulibot",
+  "name": "KajiuliBot",
+  "version": "${version}",
+  "description": "KajiuliBot",
+  "authors": ["HuoHuas001"],
+  "main": "agent.velocity.HuHoBotVelocity"
+}
