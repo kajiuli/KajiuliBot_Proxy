@@ -37,6 +37,7 @@ class BungeeServerBridge : Listener {
         val message = json.getString("message").orEmpty()
         if (message.isEmpty()) return
         val text = if (player.isEmpty()) message else "$player: $message"
+        // 游戏→QQ 由 GameChat 的 ChatEvent 负责（子服聊天同样经过代理事件），这里重复转发会让同一句话进群两次。
         broadcast(JSON.toJSONString(mapOf("type" to "broadcast", "message" to text)).toByteArray(StandardCharsets.UTF_8), sourceServer)
     }
 

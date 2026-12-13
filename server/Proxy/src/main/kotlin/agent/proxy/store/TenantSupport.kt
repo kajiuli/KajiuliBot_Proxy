@@ -101,21 +101,42 @@ object TenantSupport {
      * 处理子服上报的事件，当前支持：
      *
      * - `ban|<服名>|<玩家名>`：该玩家在子服被拉黑 → 查绑定 → 踢出该服绑定的群
+     * - `notify|<服名>|<文本>`：子服的开机/关服/重启/崩溃通知 → 由代理端 QQ 发到群里
+     *   （子服模式下子服自己不登录 QQ，不转给代理就永远发不出去）
      */
     fun handleServerEvent(plugin: HuHoBotProxy, message: String) {
-        val parts = message.split('|')
+        val parts = message.split('|', limit = 3)
         if (parts.size < 3) return
         val type = parts[0].trim()
-        if (type != "ban") return
         val serverName = parts[1].trim()
-        val playerName = parts[2].trim()
-        if (serverName.isEmpty() || playerName.isEmpty()) return
-        val entry = CommandRepositories.bindings.findByPlayerName(playerName)
-        if (entry == null) {
-            plugin.log_info("玩家 $playerName 在 $serverName 被拉黑，但未绑定 QQ，跳过踢群")
-            return
+        val payload = parts[2]
+        if (serverName.isEmpty() || payload.isEmpty()) return
+        when (type) {
+            "ban" -> {
+                val playerName = payload.trim()
+                if (playerName.isEmpty()) return
+                val entry = CommandRepositories.bindings.findByPlayerName(playerName)
+                if (entry == null) {
+                    plugin.log_info("玩家 $playerName 在 $serverName 被拉黑，但未绑定 QQ，跳过踢群")
+                    return
+                }
+                kickFromServerGroups(plugin, serverName, entry.key, "玩家 $playerName 在 $serverName 被拉黑")
+            }
+
+            "notify" -> {
+                val text = payload.replace("\\n", "\n").trim()
+                if (text.isEmpty()) return
+                val groups = groupsOf(plugin, serverName)
+                if (groups.isEmpty()) {
+                    plugin.log_info("子服 $serverName 上报服务器状态，但没有可发送的群，已跳过")
+                    return
+                }
+                var sent = 0
+                groups.forEach { group ->
+                    if (runCatching { QClient.sendMarkdownToGroup(group, text) }.getOrNull() != null) sent++
+                }
+                if (sent == 0) plugin.log_warning("服务器状态通知发送失败（子服 $serverName）：$text")
+            }
         }
-        val openId = entry.key
-        kickFromServerGroups(plugin, serverName, openId, "玩家 $playerName 在 $serverName 被拉黑")
     }
 }

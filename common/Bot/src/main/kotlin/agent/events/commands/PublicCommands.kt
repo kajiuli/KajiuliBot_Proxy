@@ -57,24 +57,22 @@ class PublicCommands : CommandSupport() {
         if (params.isBlank()) return
 
         val filtered = plugin.auditText(params)
-        if (plugin.getChatFormat().postChat) {
-            // 绑定：如果发送者绑定了角色，使用游戏ID作为发送者名
-            val senderId = userId(event)
-            val binding = CommandRepositories.bindings.getBinding(senderId)
-            val senderName = if (binding != null) {
-                when (binding.mcDisplayNameMode) {
-                    "MC" -> binding.playerName
-                    else -> binding.qqUsername.ifEmpty { NicknameManager.getNickname(senderId) } ?: senderId
-                }
-            } else {
-                NicknameManager.getNickname(senderId) ?: senderId
+        // 这是用户主动发起的命令，不受 chat-format.post-chat（普通群消息自动转发）开关影响：
+        // 那个开关只管"群里随便说话要不要进游戏"，不能把 /发信息 一起关掉。
+        // 绑定：如果发送者绑定了角色，使用游戏ID作为发送者名
+        val senderId = userId(event)
+        val binding = CommandRepositories.bindings.getBinding(senderId)
+        val senderName = if (binding != null) {
+            when (binding.mcDisplayNameMode) {
+                "MC" -> binding.playerName
+                else -> binding.qqUsername.ifEmpty { NicknameManager.getNickname(senderId) } ?: senderId
             }
-            val formatted = plugin.formatGroupMessage(senderName, filtered)
-            val colored = formatted.replace(Regex("&([0-9a-fk-orA-FK-OR])")) { "§${it.groupValues[1].lowercase()}" }
-            plugin.broadcastMessage(colored)
         } else {
-            sendMessage(event, "群聊转发功能已关闭")
+            NicknameManager.getNickname(senderId) ?: senderId
         }
+        val formatted = plugin.formatGroupMessage(senderName, filtered)
+        val colored = formatted.replace(Regex("&([0-9a-fk-orA-FK-OR])")) { "§${it.groupValues[1].lowercase()}" }
+        plugin.broadcastMessage(colored)
     }
 
     @Commands(command = "查在线", describe = "查询在线玩家列表")

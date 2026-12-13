@@ -17,7 +17,11 @@ import java.nio.charset.StandardCharsets
  *  - 子服发 `chat` → 改写成 `broadcast` 发给其它子服（不回发来源服，避免重复）；
  *  - QQ→游戏广播通过 [broadcast] 直接下发到所有子服。
  */
-class VelocityServerBridge(private val server: ProxyServer) {
+class VelocityServerBridge(
+    private val server: ProxyServer,
+    /** 收到子服聊天后转发到 QQ 群；子服模式下只有代理端登录了 QQ，不在这里转就永远进不了群。 */
+    private val onChat: (player: String, message: String, serverName: String) -> Unit = { _, _, _ -> }
+) {
 
     @Subscribe
     fun onPluginMessage(event: PluginMessageEvent) {
@@ -34,6 +38,8 @@ class VelocityServerBridge(private val server: ProxyServer) {
         val message = json.getString("message").orEmpty()
         if (message.isEmpty()) return
         val text = if (player.isEmpty()) message else "$player: $message"
+        // 注意：游戏→QQ 的转发由 GameChat 监听 PlayerChatEvent 完成（子服聊天也会经过代理事件），
+        // 这里再发一次会导致同一句话在群里出现两遍，所以只做子服之间的同步。
         broadcast(JSON.toJSONString(mapOf("type" to "broadcast", "message" to text)).toByteArray(StandardCharsets.UTF_8), sourceName)
     }
 

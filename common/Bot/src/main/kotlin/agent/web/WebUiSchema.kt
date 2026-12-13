@@ -126,7 +126,9 @@ object WebUiSchema {
             "重启和意外关闭只能在下次启动时判断，因此会在机器人连上 QQ 后补发。" +
             "「重启判定窗口」设得太短会把重启较慢的服务器当成普通开机，从而漏发重启通知。",
         fields = listOf(
-            FieldSpec("server-notify.enabled", "总开关", "boolean", "关闭后关机、重启、意外关闭通知都不发送"),
+            FieldSpec("server-notify.enabled", "总开关", "boolean", "关闭后开服、关机、重启、意外关闭通知都不发送"),
+            FieldSpec("server-notify.start.enabled", "开服通知", "boolean", "服务器正常启动时发送（重启和意外关闭走各自的通知）"),
+            FieldSpec("server-notify.start.message", "开服消息", "text", "可用占位符：{server}、{platform}", placeholder = "服务器已开启"),
             FieldSpec("server-notify.shutdown.enabled", "关机通知", "boolean", "服务器正常关闭时立即发送"),
             FieldSpec("server-notify.shutdown.message", "关机消息", "text", "可用占位符：{server}、{platform}", placeholder = "服务器已正常关闭"),
             FieldSpec("server-notify.restart.enabled", "重启通知", "boolean", "服务器在判定窗口内重新启动时发送"),
