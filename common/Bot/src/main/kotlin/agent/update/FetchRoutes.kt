@@ -21,10 +21,11 @@ object FetchRoutes {
 
     fun releaseAsset(address:String):Boolean = runCatching {
         val u=URI(address)
+        val path=u.path
+        // 0.1.7 起仓库按平台拆分（KajiuliBot-Bukkit-Server / -Nukkit-Server / … / KajiuliBot_Proxy），
+        // 这些都算本插件自己的发行；其它仓库 / fork 的地址一律不认。
+        val owned=path.startsWith("/kajiuli/KajiuliBot-") || path.startsWith("/kajiuli/KajiuliBot_")
         u.scheme=="https" && u.userInfo==null && u.host=="github.com" &&
-            u.path.startsWith("/kajiuli/KajiuliBot_Server/releases/download/") &&
-            !u.path.contains("..") ||
-            u.path.startsWith("/kajiuli/KajiuliBot_Proxy/releases/download/") &&
-            !u.path.contains("..")
+            owned && path.contains("/releases/download/") && !path.contains("..")
     }.getOrDefault(false)
 }
