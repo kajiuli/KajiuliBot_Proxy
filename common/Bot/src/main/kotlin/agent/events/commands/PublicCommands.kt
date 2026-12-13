@@ -116,7 +116,9 @@ class PublicCommands : CommandSupport() {
 
         val motd = plugin.getMotd()
         val timestampSeconds = System.currentTimeMillis() / 1000
-        val imgUrl = motd.api
+        // 外部图床接口留空时不再拼一个废 URL（会导致 QQ 显示「图片加载失败」）
+        val apiConfigured = motd.api.trim().startsWith("http", ignoreCase = true)
+        val imgUrl = if (!apiConfigured) "" else motd.api
             .replace("{ip}", motd.serverIP)
             .replace("{port}", motd.serverPort.toString())+"&${timestampSeconds}"
 
@@ -130,7 +132,7 @@ class PublicCommands : CommandSupport() {
                     .replace("{online}", onlineList.count().toString())
                     .replace("{players}", formattedPlayerList)
             )
-            if (motd.postImg) {
+            if (motd.postImg && apiConfigured) {
                 replyWithImg(plugin, event, formatedText, imgUrl)
             } else {
                 reply(plugin, event, formatedText)
@@ -156,6 +158,12 @@ class PublicCommands : CommandSupport() {
                 .replace("{{.online_num}}", onlineList.count().toString())
         )
 
+        if (!apiConfigured) {
+            // 没有可用的图片地址就把图片行整行去掉，避免群里出现占位破图
+            markdown = markdown
+                .replace(Regex("!\\[[^\\]]*\\]\\([^)]*\\)"), "")
+                .replace(Regex("\\n{3,}"), "\n\n")
+        }
         plugin.replyMarkdown(event, markdown)
     }
 

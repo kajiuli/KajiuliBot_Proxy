@@ -238,6 +238,9 @@ interface HuHoBot : LoggerProvider, ConfigProvider, CommandProvider, SchedulerPr
         CommandRepositories.initialize(getDataDirectory()) { log_info(it) }
         InstalledAddonStore.load()
         reloadRuntimeConfig()
+        // 通用在线列表图片兜底：任何平台都能直接发图，不再依赖外部图床接口。
+        // Spigot/Paper 启动后会用自己带皮肤头像的渲染器覆盖这里。
+        agent.onlinelist.OnlineListBridge.handler = agent.onlinelist.SimpleOnlineListHandler
         // WebUI 先启动：未配置机器人凭据时也要能打开管理页面完成扫码授权。
         // 子服模式（redis-bridge 已启用）不启动，统一走代理端面板。
         agent.web.BotAvatar.loadFromDisk()
