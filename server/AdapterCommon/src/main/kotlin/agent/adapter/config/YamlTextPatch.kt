@@ -81,6 +81,83 @@ object YamlTextPatch {
         return if (plain && !reserved) key else JSON.toJSONString(key)
     }
 
+    private fun blank(indent: Int): String = " ".repeat(indent.coerceAtLeast(0))
+
+    /** 以块状（多行）形式写入一个键，返回插入的行数；嵌套映射/列表同样展开成块。 */
+    private fun insertBlock(rows: MutableList<String>, at: Int, indent: Int, key: String, value: Any?): Int {
+        when (value) {
+            is Map<*, *> -> {
+                if (value.isEmpty()) {
+                    rows.add(at, blank(indent) + yamlKey(key) + ": {}")
+                    return 1
+                }
+                rows.add(at, blank(indent) + yamlKey(key) + ":")
+                var cursor = at + 1
+                for ((childKey, childValue) in value) {
+                    cursor += insertBlock(rows, cursor, indent + 2, childKey.toString(), childValue)
+                }
+                return cursor - at
+            }
+            is Iterable<*> -> {
+                val items = value.toList()
+                if (items.isEmpty()) {
+                    rows.add(at, blank(indent) + yamlKey(key) + ": []")
+                    return 1
+                }
+                if (items.any { it is Map<*, *> || it is Iterable<*> }) {
+                    rows.add(at, blank(indent) + yamlKey(key) + ": " + JSON.toJSONString(value))
+                    return 1
+                }
+                rows.add(at, blank(indent) + yamlKey(key) + ":")
+                var cursor = at + 1
+                for (item in items) {
+                    rows.add(cursor, blank(indent + 2) + "- " + JSON.toJSONString(item))
+                    cursor++
+                }
+                return cursor - at
+            }
+            else -> {
+                rows.add(at, blank(indent) + yamlKey(key) + ": " + JSON.toJSONString(value))
+                return 1
+            }
+        }
+    }
+
+    /**
+     * 把 `key: {a: 1}` / `key: [a, b]` 这类内联写法就地展开成多行块。
+     * 内联段不能直接挂子键，展开后即可正常新增；无法展开时抛异常提示服主。
+     */
+    private fun expandInline(text: String, path: String): String {
+        val doc = document(text)
+        val field = doc.fields[path] ?: return text
+        val rows = text.split('\n').toMutableList()
+        if (field.keyLine !in rows.indices) return text
+        val tail = rows[field.keyLine].substringAfter(':', "").trim()
+        val loaded = try {
+            Yaml().load<Any?>(tail)
+        } catch (_: Exception) {
+            null
+        }
+        if (loaded is Map<*, *> && loaded.isNotEmpty()) {
+            rows[field.keyLine] = blank(field.indent) + yamlKey(field.key) + ":"
+            var cursor = field.keyLine + 1
+            for ((childKey, childValue) in loaded) {
+                cursor += insertBlock(rows, cursor, field.indent + 2, childKey.toString(), childValue)
+            }
+            return rows.joinToString("\n")
+        }
+        if (loaded is List<*> && loaded.isNotEmpty()) {
+            rows[field.keyLine] = blank(field.indent) + yamlKey(field.key) + ":"
+            var cursor = field.keyLine + 1
+            for (item in loaded) {
+                rows.add(cursor, blank(field.indent + 2) + "- " + JSON.toJSONString(item))
+                cursor++
+            }
+            return rows.joinToString("\n")
+        }
+        throw IllegalArgumentException("请先将内联配置段改为多行 YAML 后再新增子项：$path")
+    }
+
     private fun splitEol(text: String): Pair<String, String> {
         val eol = if (text.contains("\r\n")) "\r\n" else "\n"
         return text.replace("\r\n", "\n").replace('\r', '\n') to eol
@@ -122,20 +199,37 @@ object YamlTextPatch {
                 text = text.substring(0, start) + json + suffix + text.substring(end)
             } else {
                 val parts = path.split('.')
-                var parentPath = parts.dropLast(1).joinToString(".")
-                while (parentPath.isNotEmpty() && parentPath !in doc.mappings) {
-                    require(parentPath !in doc.fields) { "配置父项不是映射：$parentPath" }
-                    parentPath = parentPath.substringBeforeLast('.', "")
+                var working = text
+                var current = doc
+                var parentPath: String
+                var remainder: List<String>
+                // 父段是内联写法（`x: {…}` 或行尾带注释）时先展开成多行，再挂子键。
+                while (true) {
+                    parentPath = parts.dropLast(1).joinToString(".")
+                    while (parentPath.isNotEmpty() && parentPath !in current.mappings) {
+                        require(parentPath !in current.fields) { "配置父项不是映射：$parentPath" }
+                        parentPath = parentPath.substringBeforeLast('.', "")
+                    }
+                    val parentField = current.fields[parentPath]
+                    if (parentPath.isEmpty() || parentField == null) {
+                        remainder = parts
+                        break
+                    }
+                    val line = working.split('\n').getOrNull(parentField.keyLine).orEmpty()
+                    val tail = line.substringAfter(':', "").trim()
+                    if (tail.isEmpty() || tail.startsWith("#")) {
+                        remainder = parts.drop(parentPath.split('.').size)
+                        break
+                    }
+                    val expanded = expandInline(working, parentPath)
+                    if (expanded == working) {
+                        throw IllegalArgumentException("请先将内联配置段改为多行 YAML 后再新增子项：$parentPath")
+                    }
+                    working = expanded
+                    current = document(working)
                 }
-                val consumed = if (parentPath.isEmpty()) 0 else parentPath.split('.').size
-                val remainder = parts.drop(consumed)
-                var nested: Any? = value
-                for (key in remainder.drop(1).asReversed()) nested = linkedMapOf(key to nested)
-                val parentField = doc.fields[parentPath]
-                val rows = text.split('\n').toMutableList()
-                require(parentPath.isEmpty() || rows[parentField!!.keyLine].substringAfter(':').trim().isEmpty()) {
-                    "请先将内联配置段改为多行 YAML 后再新增子项：$parentPath"
-                }
+                val parentField = current.fields[parentPath]
+                val rows = working.split('\n').toMutableList()
                 val indent = if (parentPath.isEmpty()) 0 else parentField!!.indent + 2
                 var at = if (parentPath.isEmpty()) rows.size else parentField!!.keyLine + 1
                 while (at < rows.size) {
@@ -145,7 +239,9 @@ object YamlTextPatch {
                 // 新键前不留悬空空行，避免出现「键被空行隔开」的怪异排版
                 val floor = if (parentPath.isEmpty()) 0 else parentField!!.keyLine + 1
                 while (at > floor && rows[at - 1].isBlank()) at--
-                rows.add(at, " ".repeat(indent) + yamlKey(remainder.first()) + ": " + JSON.toJSONString(nested))
+                var nested: Any? = value
+                for (key in remainder.drop(1).asReversed()) nested = linkedMapOf(key to nested)
+                insertBlock(rows, at, indent, remainder.first(), nested)
                 text = rows.joinToString("\n")
             }
             document(text)
