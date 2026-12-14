@@ -158,9 +158,9 @@ class HuHoBotVelocity @Inject constructor(
     override fun getPushGroupOpenIds(): List<String> =
         agent.adapter.config.PushGroupResolver.resolve(
             configured = getGroupOpenIdList(),
-            mainGroups = getMainGroups(),
-            serverGroups = getKnownServers().associateWith { getServerGroups(it) },
-            seenGroups = agent.state.SeenGroups.all()
+            mainGroups = { getMainGroups() },
+            serverGroups = { getKnownServers().associateWith { getServerGroups(it) } },
+            seenGroups = { agent.state.SeenGroups.all() }
         )
 
     // ── 多租户（2.1.5）──────────────────────────────────────────────────────

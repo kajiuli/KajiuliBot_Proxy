@@ -27,10 +27,16 @@ object TenantSupport {
         return allGroups(plugin)
     }
 
-    /** 所有会收消息的群：bot.groups + 主群 + 各服显式绑定的群。 */
+    /**
+     * 所有会收消息的群：bot.groups + 主群 + 各服显式绑定的群。
+     *
+     * 注意这里是「原始集合」，不能再调 plugin.getPushGroupOpenIds()：
+     * 那条路是 groupsOf → allGroups → PushGroupResolver → getServerGroups → groupsOf，
+     * 一旦在中间再接回推送列表就成环，上线只要有玩家连服就 StackOverflowError。
+     */
     fun allGroups(plugin: HuHoBotProxy): List<String> {
         val groups = LinkedHashSet<String>()
-        groups += plugin.getPushGroupOpenIds()
+        groups += plugin.getGroupOpenIdList()
         groups += plugin.serverRegistry.mainGroups()
         plugin.serverRegistry.servers().forEach { groups += plugin.serverRegistry.groupsOf(it) }
         return groups.filter { it.isNotBlank() }
