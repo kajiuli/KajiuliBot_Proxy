@@ -23,6 +23,6 @@ class GameChat : Listener {
 
     @EventHandler
     fun onPlayerQuit(event: PlayerDisconnectEvent) {
-        QClient.broadcastPlayerQuit(event.player.name)
+        QClient.broadcastPlayerQuit(event.player.name, event.player.server?.info?.name)
     }
 }

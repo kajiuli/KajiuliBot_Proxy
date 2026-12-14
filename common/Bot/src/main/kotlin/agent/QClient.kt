@@ -426,19 +426,37 @@ object QClient {
     }
 
     /** 按配置向所有 QQ 群发送玩家进服通知。 */
-    fun broadcastPlayerJoin(playerName: String) {
+    fun broadcastPlayerJoin(playerName: String, serverName: String? = null) {
         if (!::starter.isInitialized) return
         val plugin = BotShared.getPlugin()
         if (!plugin.getPlayerEventFormat().joinEnabled) return
-        sendTextToGroups(plugin.formatPlayerJoinMessage(escapeMarkdown(playerName)), "发送玩家进服通知")
+        sendTextToGroups(
+            plugin.formatPlayerJoinMessage(escapeMarkdown(playerName)),
+            "发送玩家进服通知",
+            serverTargets(plugin, serverName)
+        )
+    }
+
+    /**
+     * 该发到哪些群：这个子服绑了专属群就只发那些（各服各的群互不串台），
+     * 没绑定或不知道在哪个服时才回落到推送群列表。
+     */
+    private fun serverTargets(plugin: agent.HuHoBot, serverName: String?): List<String>? {
+        val name = serverName?.trim().orEmpty()
+        if (name.isEmpty()) return null
+        return plugin.getServerGroups(name).ifEmpty { null }
     }
 
     /** 按配置向所有 QQ 群发送玩家退服通知。 */
-    fun broadcastPlayerQuit(playerName: String) {
+    fun broadcastPlayerQuit(playerName: String, serverName: String? = null) {
         if (!::starter.isInitialized) return
         val plugin = BotShared.getPlugin()
         if (!plugin.getPlayerEventFormat().quitEnabled) return
-        sendTextToGroups(plugin.formatPlayerQuitMessage(escapeMarkdown(playerName)), "发送玩家退服通知")
+        sendTextToGroups(
+            plugin.formatPlayerQuitMessage(escapeMarkdown(playerName)),
+            "发送玩家退服通知",
+            serverTargets(plugin, serverName)
+        )
     }
 
     /** 按配置向所有 QQ 群发送玩家死亡播报。 */
@@ -510,13 +528,13 @@ object QClient {
         }.start()
     }
 
-    fun sendTextToGroups(content: String, action: String) {
+    fun sendTextToGroups(content: String, action: String, explicitTargets: List<String>? = null) {
         if (content.isBlank()) return
         val plugin = BotShared.getPlugin()
         val markdown = Markdown().setContent(content)
         val payload = V2MsgData().setMsg_type(2).setMarkdown(markdown)
         Thread {
-            val targets = plugin.getPushGroupOpenIds()
+            val targets = explicitTargets ?: plugin.getPushGroupOpenIds()
             if (targets.isEmpty()) {
                 plugin.log_warning("$action 跳过：没有任何可发送的群（bot.groups 和子服群绑定都是空的）")
                 return@Thread

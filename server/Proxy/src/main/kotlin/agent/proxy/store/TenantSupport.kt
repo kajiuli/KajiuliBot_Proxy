@@ -106,8 +106,18 @@ object TenantSupport {
      */
     fun handleServerEvent(plugin: HuHoBotProxy, message: String) {
         val parts = message.split('|', limit = 3)
-        if (parts.size < 3) return
+        if (parts.size < 2) return
         val type = parts[0].trim()
+        // 注册只有服名，没有负载：`register|<服名>`
+        if (type == "register") {
+            val name = parts[1].trim()
+            if (name.isEmpty()) return
+            if (plugin.serverRegistry.upsertServer(name)) {
+                plugin.log_info("子服 $name 已注册，可在面板「子服务器」里给它绑定专属群")
+            }
+            return
+        }
+        if (parts.size < 3) return
         val serverName = parts[1].trim()
         val payload = parts[2]
         if (serverName.isEmpty() || payload.isEmpty()) return
