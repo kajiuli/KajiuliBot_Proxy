@@ -150,6 +150,19 @@ class HuHoBotVelocity @Inject constructor(
     override fun getAdminList(): List<String> = config.adminOpenIds()
     override fun getGroupOpenIdList(): List<String> = config.groupOpenIds()
 
+    /**
+     * 主动推送（进服/退服/开服/关服/游戏消息）用的群：
+     * config 里的 bot.groups → 注册表里绑定的群 → 最近有消息往来的群。
+     * 之前只认 bot.groups，群列表一空，所有推送就静默失败了。
+     */
+    override fun getPushGroupOpenIds(): List<String> =
+        agent.adapter.config.PushGroupResolver.resolve(
+            configured = getGroupOpenIdList(),
+            mainGroups = getMainGroups(),
+            serverGroups = getKnownServers().associateWith { getServerGroups(it) },
+            seenGroups = agent.state.SeenGroups.all()
+        )
+
     // ── 多租户（2.1.5）──────────────────────────────────────────────────────
     override val serverRegistry by lazy { agent.proxy.store.ServerRegistry(this) }
     override fun configuredServerNames(): List<String> = config.serverNames()

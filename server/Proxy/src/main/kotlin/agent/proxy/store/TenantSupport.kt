@@ -30,7 +30,7 @@ object TenantSupport {
     /** 所有会收消息的群：bot.groups + 主群 + 各服显式绑定的群。 */
     fun allGroups(plugin: HuHoBotProxy): List<String> {
         val groups = LinkedHashSet<String>()
-        groups += plugin.getGroupOpenIdList()
+        groups += plugin.getPushGroupOpenIds()
         groups += plugin.serverRegistry.mainGroups()
         plugin.serverRegistry.servers().forEach { groups += plugin.serverRegistry.groupsOf(it) }
         return groups.filter { it.isNotBlank() }

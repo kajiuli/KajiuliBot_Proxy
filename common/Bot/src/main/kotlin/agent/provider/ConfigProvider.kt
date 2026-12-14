@@ -272,6 +272,14 @@ interface ConfigProvider {
         return emptyList()
     }
 
+    /**
+     * 主动推送（进服/退服/开服/关服/游戏消息转发）用的群。
+     *
+     * 默认与 [getGroupOpenIdList] 相同；代理端会补上注册表里绑定的群和
+     * 最近有消息往来的群，避免「群列表没配 → 所有推送静默失败」。
+     */
+    fun getPushGroupOpenIds(): List<String> = getGroupOpenIdList()
+
     fun getFullAmount(): Boolean {
         return false
     }

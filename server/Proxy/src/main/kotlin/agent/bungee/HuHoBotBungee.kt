@@ -128,6 +128,15 @@ class HuHoBotBungee : Plugin(), HuHoBotProxy {
     override fun getAdminList(): List<String> = config.adminOpenIds()
     override fun getGroupOpenIdList(): List<String> = config.groupOpenIds()
 
+    /** 主动推送用的群：config → 注册表绑定群 → 最近有消息往来的群（同 Velocity 端）。 */
+    override fun getPushGroupOpenIds(): List<String> =
+        agent.adapter.config.PushGroupResolver.resolve(
+            configured = getGroupOpenIdList(),
+            mainGroups = getMainGroups(),
+            serverGroups = getKnownServers().associateWith { getServerGroups(it) },
+            seenGroups = agent.state.SeenGroups.all()
+        )
+
     // ── 多租户（2.1.5）──────────────────────────────────────────────────────
     override val serverRegistry by lazy { agent.proxy.store.ServerRegistry(this) }
     override fun configuredServerNames(): List<String> = config.serverNames()

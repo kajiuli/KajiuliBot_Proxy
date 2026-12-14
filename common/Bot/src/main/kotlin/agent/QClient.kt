@@ -290,6 +290,7 @@ object QClient {
             // 加载本地昵称缓存
             NicknameManager.load()
             GroupDirectory.load()
+            agent.state.SeenGroups.load()
             GroupDirectory.knownOpenIds().filter { it in plugin.getGroupOpenIdList() }.forEach {
                 if (GroupDirectory.isStale(it)) refreshGroupNames(listOf(it))
             }
@@ -351,9 +352,9 @@ object QClient {
             .setMsg_type(2)
             .setMarkdown(markdown)
         // 发到玩家所在子服的群：该服指定了群就发那些，没指定就发所有已知群。
-        val targets = plugin.getServerGroups(serverName)
+        val targets = plugin.getServerGroups(serverName).ifEmpty { plugin.getPushGroupOpenIds() }
         if (targets.isEmpty()) {
-            plugin.log_debug("没有任何群可接收 ${serverName ?: "(未知)"} 的聊天，跳过转发")
+            plugin.log_warning("没有任何群可接收 ${serverName ?: "(未知)"} 的聊天，跳过转发（bot.groups 和子服群绑定都是空的）")
             return
         }
         Thread {
@@ -515,7 +516,12 @@ object QClient {
         val markdown = Markdown().setContent(content)
         val payload = V2MsgData().setMsg_type(2).setMarkdown(markdown)
         Thread {
-            plugin.getGroupOpenIdList().forEach { groupId ->
+            val targets = plugin.getPushGroupOpenIds()
+            if (targets.isEmpty()) {
+                plugin.log_warning("$action 跳过：没有任何可发送的群（bot.groups 和子服群绑定都是空的）")
+                return@Thread
+            }
+            targets.forEach { groupId ->
                 try {
                     attachPassive(payload, groupId)
                     try {
@@ -549,7 +555,7 @@ object QClient {
             payload.setKeyboard(keyboard)
         }
 
-        plugin.getGroupOpenIdList().forEach { groupId ->
+        plugin.getPushGroupOpenIds().forEach { groupId ->
             try {
                 attachPassive(payload, groupId)
                 val result = starter.bot.groupBaseV2.send(groupId, JSON.toJSONString(payload), Channel.SEND_MESSAGE_HEADERS)
@@ -887,7 +893,7 @@ object QClient {
         val payload = V2MsgData()
             .setMsg_type(2)
             .setMarkdown(markdown)
-        plugin.getGroupOpenIdList().forEach { groupId ->
+        plugin.getPushGroupOpenIds().forEach { groupId ->
             try {
                 starter.bot.groupBaseV2.send(groupId, JSON.toJSONString(payload), Channel.SEND_MESSAGE_HEADERS)
             } catch (e: Exception) {

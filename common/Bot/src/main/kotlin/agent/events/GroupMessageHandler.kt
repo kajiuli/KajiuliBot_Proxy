@@ -114,6 +114,8 @@ class GroupMessageHandler(
             return
         }
 
+        // 记住这个群：群列表没配时，进服/开服等主动推送靠它找得到发送目标
+        agent.state.SeenGroups.remember(groupId)
         val configured = plugin.getGroupOpenIdList()
         // 群列表为空或未收录该群时，收到任意消息即自动写入 bot.groups
         if (configured.isEmpty() || groupId !in configured) {
